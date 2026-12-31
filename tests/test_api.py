@@ -486,3 +486,109 @@ def test_species_filter_rejects_unknown_value(client):
     """Espécie fora do enum é rejeitada na validação (422), não retorna lista vazia."""
     response = client.get("/pets", params={"species": "lizard"})
     assert response.status_code == 422
+
+
+# ---------- Artigos e Momentos ----------
+
+def test_articles_admin_only_writing(client, admin_auth):
+    """Artigos: leitura pública, mas criação/edição restritas a administradores."""
+    forbidden = client.post(
+        "/articles",
+        json={"title": "Teste", "content": "Conteúdo"},
+        headers=register_and_login(client)["headers"],
+    )
+    assert forbidden.status_code == 403
+
+    created = client.post(
+        "/articles",
+        json={
+            "title": "Guarda responsável",
+            "content": "Antes de adotar, considere tempo, espaço e custo.",
+            "cover_url": "https://exemplo.com/capa.jpg",
+        },
+        headers=admin_auth,
+    )
+    assert created.status_code == 200, created.text
+
+    public_list = client.get("/articles").json()
+    assert any(article["title"] == "Guarda responsável" for article in public_list)
+
+    article_id = created.json()["id"]
+    detail = client.get(f"/articles/{article_id}")
+    assert detail.status_code == 200
+    assert detail.json()["content"].startswith("Antes de adotar")
+
+    updated = client.put(
+        f"/articles/{article_id}",
+        json={"content": "Texto atualizado."},
+        headers=admin_auth,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["content"] == "Texto atualizado."
+
+    deleted = client.delete(f"/articles/{article_id}", headers=admin_auth)
+    assert deleted.status_code == 200
+    assert client.get(f"/articles/{article_id}").status_code == 404
+
+
+def test_moments_create_list_and_like_toggle(client):
+    """Momentos: publicação autenticada, listagem pública com curtidas e toggle."""
+    auth = register_and_login(client, name="Publicadora")
+    created = client.post(
+        "/moments",
+        json={
+            "photo_url": "https://exemplo.com/foto.jpg",
+            "alt_text": "Cachorro brincando no parque",
+            "caption": "Primeiro dia em casa!",
+        },
+        headers=auth["headers"],
+    )
+    assert created.status_code == 200, created.text
+    moment_id = created.json()["id"]
+
+    # listagem pública mostra o momento, com contagem zerada
+    listing = client.get("/moments").json()
+    mine = next(m for m in listing if m["id"] == moment_id)
+    assert mine["likes_count"] == 0
+    assert mine["liked_by_me"] is False
+    assert mine["alt_text"] == "Cachorro brincando no parque"
+
+    # curtir e descurtir (toggle)
+    first = client.post(f"/moments/{moment_id}/like", headers=auth["headers"])
+    assert first.json() == {"message": "Curtida atualizada.", "liked": True, "likes_count": 1}
+
+    second = client.post(f"/moments/{moment_id}/like", headers=auth["headers"])
+    assert second.json()["liked"] is False
+    assert second.json()["likes_count"] == 0
+
+
+def test_moments_update_delete_restricted_to_author(client):
+    """Momentos: apenas o autor (ou admin) edita/remove a própria publicação."""
+    author = register_and_login(client, name="Autora do momento")
+    created = client.post(
+        "/moments",
+        json={"photo_url": "https://exemplo.com/foto2.jpg", "caption": "Passeio"},
+        headers=author["headers"],
+    )
+    moment_id = created.json()["id"]
+
+    intruder = register_and_login(client, name=" Intrusa")
+    forbidden = client.put(
+        f"/moments/{moment_id}",
+        json={"caption": "hackeado"},
+        headers=intruder["headers"],
+    )
+    assert forbidden.status_code == 403
+
+    allowed = client.put(
+        f"/moments/{moment_id}",
+        json={"caption": "Passeio no parque"},
+        headers=author["headers"],
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["caption"] == "Passeio no parque"
+
+    deleted = client.delete(f"/moments/{moment_id}", headers=author["headers"])
+    assert deleted.status_code == 200
+    listing = client.get("/moments").json()
+    assert all(m["id"] != moment_id for m in listing)
