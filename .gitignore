@@ -7,3 +7,4 @@ __pycache__/
 .pytest_cache/
 # artefatos de extensão do VS Code (não são código do projeto)
 .github/modernize/
+.env.neon

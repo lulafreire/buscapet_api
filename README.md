@@ -98,7 +98,10 @@ O sistema é direcionado a pessoas interessadas em adotar animais, divulgar anim
 | **FastAPI** | Desenvolvimento dos endpoints da API REST |
 | **SQLAlchemy** | Mapeamento objeto-relacional e acesso aos dados |
 | **Alembic** | Gerenciamento de migrações do banco de dados |
-| **SQLite** | Banco de dados relacional utilizado no projeto |
+| **SQLite** | Banco de dados relacional utilizado no desenvolvimento e nos testes |
+| **PostgreSQL (Neon)** | Banco de dados relacional gerenciado utilizado em produção |
+| **psycopg2** | Driver de conexão da aplicação com o PostgreSQL |
+| **Render** | Hospedagem da API em ambiente de produção |
 | **JWT** | Autenticação baseada em tokens |
 | **Pydantic** | Definição e validação dos dados da API |
 | **Pytest** | Execução de testes automatizados |
@@ -168,6 +171,8 @@ pip install -r requirements.txt
 
 Crie um arquivo `.env` a partir de `.env.example` e configure as variáveis necessárias, especialmente `SECRET_KEY`.
 
+A variável `DATABASE_URL` aceita tanto SQLite (`sqlite:///./buscapet.db`), para desenvolvimento e testes, quanto PostgreSQL (`postgresql://usuario:senha@host/banco?sslmode=require`), como o banco gerenciado do Neon utilizado em produção.
+
 ### 5. Preparar o banco de dados
 
 ```bash
@@ -186,6 +191,22 @@ A documentação interativa estará disponível em:
 
 Para cadastrar um administrador localmente, o projeto também disponibiliza o script `create_admin.py`.
 
+## Banco de dados e implantação
+
+Em produção, a API é hospedada no **Render** e utiliza um banco **PostgreSQL** gerenciado no **Neon**:
+
+- **Banco de dados:** PostgreSQL do Neon, acessado via `DATABASE_URL` com SSL obrigatório (`sslmode=require`) e driver `psycopg2`. As credenciais ficam apenas em variáveis de ambiente, não sendo versionadas no repositório.
+- **Esquema de dados:** criado e evoluído pelas migrações do Alembic, executadas automaticamente no comando de inicialização do serviço (`alembic upgrade head`) antes de subir o servidor Uvicorn.
+- **Compatibilidade local:** o código mantém suporte ao SQLite para desenvolvimento e testes automatizados, além do PostgreSQL para produção.
+- **Datas e fusos:** os registros de data e hora são armazenados em UTC com fuso horário (`timestamptz` no PostgreSQL).
+- **Conexões:** o pool de conexões valida conexões ociosas antes de reutilizá-las, acomodando a suspensão automática do compute do Neon e a hibernação do plano gratuito do Render.
+
+A documentação interativa da API em produção está disponível em:
+
+**https://buscapet-api-jrdp.onrender.com/docs**
+
+> No plano gratuito do Render, a primeira requisição após um período de inatividade pode demorar alguns instantes, enquanto o serviço é reativado.
+
 ## Testes e documentação
 
 O projeto conta com testes automatizados utilizando **Pytest**, contemplando fluxos como autenticação, gerenciamento de anúncios, interações, notificações, artigos, momentos e operações de conta. A documentação OpenAPI, acessível pelo Swagger UI, permite consultar os contratos da API e experimentar requisições durante o desenvolvimento e a avaliação acadêmica.
@@ -196,8 +217,7 @@ A API já contempla o núcleo de autenticação, anúncios, categorias, interaç
 
 - Integração de envio de e-mails para recuperação de senha.
 - Upload de imagens diretamente pela aplicação.
-- Utilização de um banco de dados relacional gerenciado em ambiente de produção.
-- Preparação e configuração da infraestrutura para implantação em produção.
+- Ampliação das práticas de monitoramento e escalabilidade da implantação em produção.
 
 Esses itens são apresentados como **possibilidades futuras**, não como funcionalidades concluídas.
 

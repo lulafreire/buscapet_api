@@ -21,7 +21,13 @@ from config import DATABASE_URL
 
 # cria a conexão com o banco de dados — URL vem do config/.env,
 # garantindo que aplicação, migrações e testes usem o mesmo banco.
-db = create_engine(DATABASE_URL)
+if DATABASE_URL.startswith("sqlite"):
+    db = create_engine(DATABASE_URL)
+else:
+    # PostgreSQL (Neon): valida conexões antes de reutilizá-las e recicla
+    # conexões antigas — o compute do Neon suspende após inatividade e o
+    # Render gratuito hiberna a instância.
+    db = create_engine(DATABASE_URL, pool_pre_ping=True, pool_recycle=300)
 
 
 # utiliza ON DELETE CASCADE na exclusão de contas.
@@ -54,7 +60,7 @@ class User(Base):
     admin = Column(Boolean, default=False)
     # incrementada a cada troca de senha: invalida todos os tokens emitidos antes
     token_version = Column(Integer, default=0, nullable=False)
-    created_at = Column(DateTime, default=utc_now)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
     # exclusão de conta em cascata — direito de eliminação (LGPD art. 18, VI)
     pets = relationship("Pet", cascade="all, delete-orphan", backref="user")
@@ -88,7 +94,7 @@ class Pet(Base):
         nullable=False,
         default="available",
     )
-    created_at = Column(DateTime, default=utc_now, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, index=True)
 
 
 # Interaction Model (comentários e curtidas — canal de contato in-app)
@@ -103,7 +109,7 @@ class Interaction(Base):
     )
     type = Column(Enum("like", "comment", name="interaction_type"), nullable=False)
     content = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=utc_now, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, index=True)
 
 
 # Notification Model (notificações in-app geradas por interações)
@@ -117,7 +123,7 @@ class Notification(Base):
     reference_id = Column(Integer, nullable=False)  # id do anúncio referenciado
     message = Column(Text, nullable=False)
     read = Column(Boolean, default=False, nullable=False)
-    created_at = Column(DateTime, default=utc_now, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, index=True)
 
 # Article Model
 class Article(Base):
@@ -126,7 +132,7 @@ class Article(Base):
     title = Column(String, nullable=False)
     content = Column(Text, nullable=False)
     cover_url = Column(String, nullable=True)
-    created_at = Column(DateTime, default=utc_now)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
 
 # Moment Model
@@ -140,7 +146,7 @@ class Moment(Base):
     # descrição da foto para leitores de tela
     alt_text = Column(String, nullable=True)
     caption = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=utc_now)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
 # Moment Like Model
 class MomentLike(Base):
@@ -152,7 +158,7 @@ class MomentLike(Base):
     moment_id = Column(
         Integer, ForeignKey("moments.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    created_at = Column(DateTime, default=utc_now)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
 
     # Garante que um usuário só curta um momento uma vez
     __table_args__ = (

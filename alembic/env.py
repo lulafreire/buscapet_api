@@ -19,7 +19,8 @@ config = context.config
 # usa a variável DATABASE_URL do .env como URL do banco (Fase 2.4 do plano):
 # aplicação, migrações e testes passam a usar exatamente o mesmo banco.
 from config import DATABASE_URL
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# "%%" evita a interpolação do ConfigParser quando a senha contém "%"
+config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

@@ -20,6 +20,15 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
 # URL centralizada: usada pela aplicação (models.py) e pelas migrações (alembic/env.py)
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./buscapet.db")
 
+# Normalizações da URL PostgreSQL:
+# - Render/Heroku antigos usam "postgres://", que o SQLAlchemy 2 não aceita;
+# - o SQLAlchemy 2.1 usa psycopg (v3) como padrão para "postgresql://",
+#   então apontamos explicitamente para o psycopg2 (requirements.txt).
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
+if DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg2://" + DATABASE_URL[len("postgresql://"):]
+
 # CORS controlado por variável de ambiente
 CORS_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").split(",") if origin.strip()]
 
