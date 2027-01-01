@@ -34,3 +34,11 @@ CORS_ORIGINS = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").spli
 
 # Rate limiting das rotas de autenticação
 AUTH_RATE_LIMIT = os.getenv("AUTH_RATE_LIMIT", "10/minute")
+
+# URL pública da API usada para montar as URLs das imagens enviadas.
+# Em produção (Render), defina PUBLIC_BASE_URL=https://buscapet-api-jrdp.onrender.com
+# ou deixe vazio para derivar do host/proxy da requisição.
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+
+# Tamanho máximo aceito no upload de imagens (padrão: 5 MB)
+UPLOAD_MAX_BYTES = int(os.getenv("UPLOAD_MAX_BYTES", str(5 * 1024 * 1024)))

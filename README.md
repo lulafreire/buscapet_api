@@ -86,9 +86,16 @@ O sistema é direcionado a pessoas interessadas em adotar animais, divulgar anim
 
 - Publicação, edição e remoção de artigos de cuidado animal por administradores.
 - Consulta pública aos artigos.
-- Publicação de momentos (fotos) pelos usuários, com descrições alternativas e legendas.
+- Publicação de momentos (fotos) pelos usuários, com descrições alternativas, legendas e nome do autor (`author_name`) na leitura.
 - Curtidas em momentos, com contagem e indicação de curtida do próprio usuário.
 - Edição e remoção de momentos restritas ao autor ou a administradores.
+
+### 7. Upload de imagens e onboarding de perfil
+
+- Envio autenticado de imagens da galeria em `POST /uploads/image` (`multipart/form-data`, campo `file`).
+- Validação do formato real por magic bytes (JPG, PNG, GIF, WebP e HEIC), limite padrão de 5 MB e armazenamento no banco de dados (PostgreSQL Neon em produção), sem depender do disco efêmero do Render.
+- Entrega pública da imagem em `GET /uploads/{id}`, com `Cache-Control: immutable`.
+- Campo `users.onboarding_completed`: começa falso e passa a verdadeiro quando o usuário salva o perfil (`PUT /users/me`), permitindo ao app abrir o perfil apenas no primeiro acesso.
 
 ## Tecnologias utilizadas
 
@@ -111,7 +118,7 @@ O sistema é direcionado a pessoas interessadas em adotar animais, divulgar anim
 
 O backend segue uma abordagem baseada em **API REST**, na qual clientes enviam requisições HTTP para acessar os recursos do sistema. O FastAPI disponibiliza as rotas; os esquemas de dados realizam a validação das entradas e saídas; o SQLAlchemy realiza a comunicação com o banco relacional; e o Alembic gerencia a evolução do esquema de dados.
 
-Os recursos principais são organizados em torno de **usuários, animais/anúncios, categorias, comentários, curtidas, notificações, artigos e momentos**.
+Os recursos principais são organizados em torno de **usuários, animais/anúncios, categorias, comentários, curtidas, notificações, artigos, momentos e imagens enviadas pela galeria**.
 
 ## Principais endpoints
 
@@ -126,7 +133,8 @@ Os recursos principais são organizados em torno de **usuários, animais/anúnci
 | Notificações | `/users/me/notifications` | Acompanhamento das interações recebidas |
 | Categorias | `/categories` | Listagem de espécies e quantidades disponíveis |
 | Artigos | `/articles` | Conteúdo educativo (escrita administrativa, leitura pública) |
-| Momentos | `/moments`, `/moments/{moment_id}/like` | Publicações dos usuários e curtidas |
+| Momentos | `/moments`, `/moments/{moment_id}/like` | Publicações dos usuários (com `author_name`) e curtidas |
+| Uploads | `/uploads/image`, `/uploads/{image_id}` | Envio autenticado de imagens e entrega pública com cache |
 
 > A relação completa de métodos, parâmetros, esquemas e respostas pode ser consultada na documentação interativa da API.
 
@@ -173,6 +181,8 @@ Crie um arquivo `.env` a partir de `.env.example` e configure as variáveis nece
 
 A variável `DATABASE_URL` aceita tanto SQLite (`sqlite:///./buscapet.db`), para desenvolvimento e testes, quanto PostgreSQL (`postgresql://usuario:senha@host/banco?sslmode=require`), como o banco gerenciado do Neon utilizado em produção.
 
+Para o upload de imagens, opcionalmente defina `PUBLIC_BASE_URL` (ex.: `https://buscapet-api-jrdp.onrender.com`) para montar as URLs públicas retornadas; sem ela, o backend deriva do host/proxy da requisição (forçando HTTPS em domínios `onrender.com`). O limite de tamanho pode ser ajustado em `UPLOAD_MAX_BYTES` (padrão: 5 MB / `5242880`).
+
 ### 5. Preparar o banco de dados
 
 ```bash
@@ -200,6 +210,7 @@ Em produção, a API é hospedada no **Render** e utiliza um banco **PostgreSQL*
 - **Compatibilidade local:** o código mantém suporte ao SQLite para desenvolvimento e testes automatizados, além do PostgreSQL para produção.
 - **Datas e fusos:** os registros de data e hora são armazenados em UTC com fuso horário (`timestamptz` no PostgreSQL).
 - **Conexões:** o pool de conexões valida conexões ociosas antes de reutilizá-las, acomodando a suspensão automática do compute do Neon e a hibernação do plano gratuito do Render.
+- **Imagens:** as fotos enviadas pela galeria são armazenadas na tabela `images` do próprio banco (Neon em produção), criada pela migração `c7b2f4a91d3e`, e servidas por `GET /uploads/{id}`. O disco local do Render não é usado.
 
 A documentação interativa da API em produção está disponível em:
 
@@ -209,14 +220,13 @@ A documentação interativa da API em produção está disponível em:
 
 ## Testes e documentação
 
-O projeto conta com testes automatizados utilizando **Pytest**, contemplando fluxos como autenticação, gerenciamento de anúncios, interações, notificações, artigos, momentos e operações de conta. A documentação OpenAPI, acessível pelo Swagger UI, permite consultar os contratos da API e experimentar requisições durante o desenvolvimento e a avaliação acadêmica.
+O projeto conta com testes automatizados utilizando **Pytest**, contemplando fluxos como autenticação, gerenciamento de anúncios, interações, notificações, artigos, momentos (incluindo `author_name`), upload de imagens, onboarding de perfil e operações de conta. A documentação OpenAPI, acessível pelo Swagger UI, permite consultar os contratos da API e experimentar requisições durante o desenvolvimento e a avaliação acadêmica.
 
 ## Escopo atual e possibilidades de evolução
 
 A API já contempla o núcleo de autenticação, anúncios, categorias, interações, notificações, artigos e momentos. Como possibilidades de continuidade do projeto, destacam-se:
 
 - Integração de envio de e-mails para recuperação de senha.
-- Upload de imagens diretamente pela aplicação.
 - Ampliação das práticas de monitoramento e escalabilidade da implantação em produção.
 
 Esses itens são apresentados como **possibilidades futuras**, não como funcionalidades concluídas.

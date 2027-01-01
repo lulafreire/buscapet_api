@@ -3,9 +3,11 @@ from datetime import datetime, timezone
 from sqlalchemy import (
     JSON,
     DateTime,
+    LargeBinary,
     Text,
     UniqueConstraint,
     create_engine,
+    false,
     Column,
     Integer,
     String,
@@ -58,6 +60,11 @@ class User(Base):
     password_hash = Column(String)
     avatar_url = Column(String, nullable=True)
     admin = Column(Boolean, default=False)
+    # True depois que o usuário salva o perfil pela primeira vez. Enquanto for
+    # False, o app direciona o login para a tela de perfil.
+    onboarding_completed = Column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     # incrementada a cada troca de senha: invalida todos os tokens emitidos antes
     token_version = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
@@ -67,6 +74,7 @@ class User(Base):
     interactions = relationship("Interaction", cascade="all, delete-orphan", backref="user")
     notifications = relationship("Notification", cascade="all, delete-orphan", backref="user")
     moments = relationship("Moment", cascade="all, delete-orphan", backref="user")
+    images = relationship("UploadedImage", cascade="all, delete-orphan", backref="user")
 
 
 # Pet Model
@@ -148,6 +156,11 @@ class Moment(Base):
     caption = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
+    @property
+    def author_name(self) -> str | None:
+        """Nome do autor, resolvido pela relação `user` (backref de User.moments)."""
+        return self.user.name if self.user else None
+
 # Moment Like Model
 class MomentLike(Base):
     __tablename__ = "moment_likes"
@@ -164,4 +177,20 @@ class MomentLike(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "moment_id", name="uq_moment_like_user_moment"),
     )
+
+
+# Uploaded Image Model
+class UploadedImage(Base):
+    """Imagem enviada pela galeria e armazenada no banco (PostgreSQL/SQLite)."""
+
+    __tablename__ = "images"
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    filename = Column(String, nullable=True)
+    content_type = Column(String, nullable=False)
+    size = Column(Integer, nullable=False)
+    data = Column(LargeBinary, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, index=True)
 

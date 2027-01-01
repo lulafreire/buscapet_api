@@ -187,6 +187,10 @@ async def update_current_user(
         # invalida todos os tokens emitidos antes da troca
         current_user.token_version = (current_user.token_version or 0) + 1
 
+    # O primeiro "salvar alterações" conclui o onboarding do perfil, mesmo que
+    # o usuário não tenha escolhido uma imagem de perfil.
+    current_user.onboarding_completed = True
+
     session.commit()
     session.refresh(current_user)
     return current_user

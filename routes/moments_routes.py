@@ -27,6 +27,7 @@ async def list_moments(
         result.append({
             "id": m.id,
             "user_id": m.user_id,
+            "author_name": m.author_name,
             "photo_url": m.photo_url,
             "alt_text": m.alt_text,
             "caption": m.caption,

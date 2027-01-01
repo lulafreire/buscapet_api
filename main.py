@@ -59,6 +59,10 @@ TAGS_METADATA = [
         "description": "Publicações rápidas dos usuários (em implementação).",
     },
     {
+        "name": "Uploads",
+        "description": "Envio autenticado de imagens da galeria para armazenamento no banco e entrega pública por URL.",
+    },
+    {
         "name": "Root",
         "description": "Verificação de disponibilidade da API.",
     },

@@ -6,6 +6,7 @@ from .notifications_routes import router as notifications_router
 from .articles_routes import router as articles_router
 from .categories_routes import router as categories_router
 from .moments_routes import router as moments_router
+from .uploads_routes import router as uploads_router
 
 all_routers = [
     auth_router,
@@ -15,5 +16,6 @@ all_routers = [
     notifications_router,
     articles_router,
     categories_router,
-    moments_router
+    moments_router,
+    uploads_router
 ]

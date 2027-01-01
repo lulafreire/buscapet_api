@@ -45,6 +45,7 @@ class UserRead(BaseModel):
     email: str
     admin: bool
     avatar_url: Optional[str] = None
+    onboarding_completed: bool = False
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -301,6 +302,7 @@ class MomentRead(BaseModel):
     """Schema de leitura de um momento."""
     id: int
     user_id: int
+    author_name: Optional[str] = None
     photo_url: str
     alt_text: Optional[str] = None
     caption: Optional[str] = None
@@ -309,3 +311,11 @@ class MomentRead(BaseModel):
     liked_by_me: bool = False     # se o usuário autenticado curtiu
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UploadRead(BaseModel):
+    """Resposta do upload de imagem: URL pública para usar nos demais recursos."""
+    id: int
+    url: str
+    content_type: str
+    size: int

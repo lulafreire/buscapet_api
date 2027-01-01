@@ -544,6 +544,7 @@ def test_moments_create_list_and_like_toggle(client):
         headers=auth["headers"],
     )
     assert created.status_code == 200, created.text
+    assert created.json()["author_name"] == "Publicadora"
     moment_id = created.json()["id"]
 
     # listagem pública mostra o momento, com contagem zerada
@@ -552,6 +553,7 @@ def test_moments_create_list_and_like_toggle(client):
     assert mine["likes_count"] == 0
     assert mine["liked_by_me"] is False
     assert mine["alt_text"] == "Cachorro brincando no parque"
+    assert mine["author_name"] == "Publicadora"
 
     # curtir e descurtir (toggle)
     first = client.post(f"/moments/{moment_id}/like", headers=auth["headers"])
@@ -592,3 +594,64 @@ def test_moments_update_delete_restricted_to_author(client):
     assert deleted.status_code == 200
     listing = client.get("/moments").json()
     assert all(m["id"] != moment_id for m in listing)
+
+
+# ---------- Uploads e onboarding ----------
+
+def test_upload_image_requires_auth_and_returns_public_url(client):
+    """Upload: autenticado, valida imagem e entrega URL pública acessível."""
+    from urllib.parse import urlparse
+
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+    anonymous = client.post(
+        "/uploads/image",
+        files={"file": ("foto.png", png_bytes, "image/png")},
+    )
+    assert anonymous.status_code == 401
+
+    auth = register_and_login(client, name="Fotógrafa")
+    uploaded = client.post(
+        "/uploads/image",
+        files={"file": ("foto.png", png_bytes, "image/png")},
+        headers=auth["headers"],
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    body = uploaded.json()
+    assert body["content_type"] == "image/png"
+    assert body["size"] == len(png_bytes)
+    assert body["url"].endswith(f"/uploads/{body['id']}")
+
+    path = urlparse(body["url"]).path
+    served = client.get(path)
+    assert served.status_code == 200
+    assert served.headers["content-type"] == "image/png"
+    assert served.content == png_bytes
+
+    invalid = client.post(
+        "/uploads/image",
+        files={"file": ("arquivo.txt", b"nao e imagem", "text/plain")},
+        headers=auth["headers"],
+    )
+    assert invalid.status_code == 415
+
+
+def test_onboarding_completed_after_profile_save(client):
+    """Usuário novo fica pendente de onboarding até salvar o perfil."""
+    auth = register_and_login(client, name="Novato")
+
+    me = client.get("/users/me", headers=auth["headers"])
+    assert me.status_code == 200
+    assert me.json()["onboarding_completed"] is False
+
+    updated = client.put(
+        "/users/me",
+        json={"name": "Novato Completo", "avatar_url": None},
+        headers=auth["headers"],
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["onboarding_completed"] is True
+    assert updated.json()["avatar_url"] is None
+
+    me_again = client.get("/users/me", headers=auth["headers"]).json()
+    assert me_again["onboarding_completed"] is True
