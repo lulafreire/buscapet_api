@@ -1,6 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from dependencies import get_optional_user, open_session, verify_access_token
@@ -44,6 +45,23 @@ async def get_pets(
     if city:
         query = query.filter(Pet.city.ilike(f"%{city}%"))
     query = query.order_by(Pet.created_at.desc(), Pet.id.desc())
+    return paginate(query, page, size)
+
+@router.get("/closed", response_model=Page[PetRead], summary="Lista anúncios encerrados")
+async def get_closed_pets(
+    session: Session = Depends(open_session),
+    current_user: User = Depends(verify_access_token),
+    page: int = Query(1, ge=1),
+    size: int = Query(10, ge=1, le=100),
+):
+    if not current_user.admin:
+        raise HTTPException(status_code=403, detail="Você não tem permissão para acessar esta rota.")
+
+    query = (
+        session.query(Pet)
+        .filter(or_(Pet.status == "adopted", Pet.status == "resolved"))
+        .order_by(Pet.created_at.desc(), Pet.id.desc())
+    )
     return paginate(query, page, size)
 
 
