@@ -118,6 +118,7 @@ class PetStatus(str, Enum):
 
 
 class PetStatusUpdate(str, Enum):
+    available = "available"
     adopted = "adopted"
     resolved = "resolved"
 

@@ -12,6 +12,7 @@ from schemas import (
     PetOwnerRead,
     PetRead,
     PetSpecies,
+    PetStatus,
     PetStatusUpdate,
     PetStatusUpdateBody,
     PetType,
@@ -195,6 +196,7 @@ async def update_pet_status(
 ):
     """
     Atualiza apenas o status do anúncio:
+    - `available`: volta o anúncio para disponível;
     - `adopted`: válido para anúncios de adoção;
     - `resolved`: válido para anúncios de perdido/achado
     """
@@ -206,6 +208,12 @@ async def update_pet_status(
         raise HTTPException(
             status_code=403, detail="Você não tem permissão para atualizar este anúncio."
         )
+
+    if body.status == PetStatusUpdate.available:
+        pet.status = PetStatus.available.value
+        session.commit()
+        session.refresh(pet)
+        return pet
 
     if body.status == PetStatusUpdate.adopted and pet.type != "adoption":
         raise HTTPException(
